@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Video Downloader</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            text-align: center;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            margin-top: 50px;
+        }
+        h1 {
+            color: #ff0000;
+        }
+        .input-group {
+            margin: 30px 0;
+        }
+        input[type="url"] {
+            width: 70%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px 0 0 4px;
+            font-size: 16px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #ff0000;
+            color: white;
+            border: none;
+            border-radius: 0 4px 4px 0;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #cc0000;
+        }
+        button:disabled {
+            background-color: #999;
+            cursor: not-allowed;
+        }
+        .instructions {
+            margin-top: 30px;
+            text-align: left;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+        .status.show {
+            display: block;
+        }
+        .status.loading {
+            background-color: #e3f2fd;
+            color: #1976d2;
+        }
+        .status.success {
+            background-color: #e8f5e9;
+            color: #388e3c;
+        }
+        .status.error {
+            background-color: #ffebee;
+            color: #d32f2f;
+        }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #ff0000;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 10px auto;
+            display: none;
+        }
+        .spinner.show {
+            display: block;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>YouTube Video Downloader</h1>
+        <p>Download your favorite YouTube videos in MP4 format</p>
+        
+        <form id="downloadForm" action="/download" method="POST">
+            <div class="input-group">
+                <input type="url" id="urlInput" name="url" placeholder="Paste YouTube URL here" required>
+                <button type="submit" id="downloadBtn">Download</button>
+            </div>
+        </form>
+
+        <div id="status" class="status">
+            <div id="statusText"></div>
+            <div id="spinner" class="spinner"></div>
+        </div>
+
+        <div class="instructions">
+            <h3>How to use:</h3>
+            <ol>
+                <li>Copy the URL of the YouTube video you want to download</li>
+                <li>Paste it in the input field above</li>
+                <li>Click the Download button</li>
+                <li>Wait for the download to complete</li>
+                <li>Your video will be saved to your Downloads folder</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('downloadForm');
+        const statusDiv = document.getElementById('status');
+        const statusText = document.getElementById('statusText');
+        const spinner = document.getElementById('spinner');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const urlInput = document.getElementById('urlInput');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Show loading status
+            statusDiv.className = 'status show loading';
+            statusText.textContent = 'Fetching video information...';
+            spinner.classList.add('show');
+            downloadBtn.disabled = true;
+
+            try {
+                const formData = new FormData(form);
+                
+                statusText.textContent = 'Downloading video... This may take a few minutes depending on video size.';
+                
+                const response = await fetch('/download', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('Download failed');
+                }
+
+                // Get the filename from the response headers
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = 'video.mp4';
+                if (contentDisposition) {
+                    const matches = /filename="([^"]+)"/.exec(contentDisposition);
+                    if (matches && matches[1]) {
+                        filename = matches[1];
+                    }
+                }
+
+                // Create a blob from the response
+                const blob = await response.blob();
+                
+                // Create a download link
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                // Show success status
+                statusDiv.className = 'status show success';
+                statusText.textContent = '✓ Download complete! Check your Downloads folder.';
+                spinner.classList.remove('show');
+                
+                // Clear the input
+                urlInput.value = '';
+
+            } catch (error) {
+                console.error('Error:', error);
+                statusDiv.className = 'status show error';
+                statusText.textContent = '✗ Error downloading video. Please check the URL and try again.';
+                spinner.classList.remove('show');
+            } finally {
+                downloadBtn.disabled = false;
+                
+                // Hide status after 5 seconds
+                setTimeout(() => {
+                    statusDiv.classList.remove('show');
+                }, 5000);
+            }
+        });
+    </script>
+</body>
+</html>
